@@ -9,6 +9,7 @@ import {
 } from '../src/world'
 import { createTrialProgress, type TrialId } from '../src/trials'
 import { createGamehallProgress, type GamehallGameId } from '../src/gamehall'
+import { createActionProgress, type ActionGameId } from '../src/action'
 import { createRoutineSettings, type RoutineSettings } from '../src/routine'
 import {
   CAMP_FACILITIES,
@@ -23,6 +24,7 @@ import {
   parseBackup,
   parseFamilyState,
   recordAdventure,
+  recordActionRound,
   recordCampVisit,
   recordCreationPlay,
   recordExpedition,
@@ -58,6 +60,7 @@ describe('家庭档案与共享成长',()=>{
     expect(family.world.creations).toEqual([])
     expect(family.world.trials).toEqual(createTrialProgress())
     expect(family.world.gamehall).toEqual(createGamehallProgress())
+    expect(family.world.action).toEqual(createActionProgress())
     expect(family.routine).toEqual(createRoutineSettings())
     expect(family.world.companions[0]).toMatchObject({id:'dodo',name:'豆豆',level:1,xp:0})
     expect(COMPENDIUM_ENTRIES).toHaveLength(6)
@@ -340,6 +343,44 @@ describe('家庭档案与共享成长',()=>{
       expect(result.family).toBe(family)
     }
   })
+
+  it('恐龙运动场逐关保存，三类运动都可完成且回放不重复结算',()=>{
+    let family=createFamily(now)
+    for(const gameId of ['ski','flight','egg'] as const){
+      const first=recordActionRound(family,gameId,0,now)
+      expect(first).toMatchObject({ok:true,firstRound:true,completedGame:false})
+      family=first.family
+      const second=recordActionRound(family,gameId,1,now)
+      expect(second).toMatchObject({ok:true,firstRound:true,completedGame:false})
+      family=second.family
+      const done=recordActionRound(family,gameId,2,now)
+      expect(done).toMatchObject({ok:true,firstRound:true,completedGame:true})
+      family=done.family
+      const replay=recordActionRound(family,gameId,2,now)
+      expect(replay).toMatchObject({ok:true,firstRound:false,completedGame:false})
+      family=replay.family
+    }
+    expect(family.world.action.records.ski.completedRounds).toEqual([true,true,true])
+    expect(family.world.action.records.flight.completedRounds).toEqual([true,true,true])
+    expect(family.world.action.records.egg.completedRounds).toEqual([true,true,true])
+    expect(family.world.milestones).toEqual([])
+    expect(family.world.companions[0].xp).toBe(0)
+  })
+
+  it('无效恐龙运动编号、关卡或时间不会改动档案',()=>{
+    const family=createFamily(now)
+    const invalid=[
+      recordActionRound(family,'unknown' as ActionGameId,0,now),
+      recordActionRound(family,'ski',-1,now),
+      recordActionRound(family,'ski',3,now),
+      recordActionRound(family,'flight',0,'not-a-time'),
+    ]
+    for(const result of invalid){
+      expect(result.ok).toBe(false)
+      expect(result.error).toBeTruthy()
+      expect(result.family).toBe(family)
+    }
+  })
 })
 
 describe('备份、校验与旧档升级',()=>{
@@ -564,6 +605,43 @@ describe('备份、校验与旧档升级',()=>{
     const backup=parseBackup(JSON.stringify(createBackup(played,now)))
     expect(backup.ok).toBe(true)
     if(backup.ok)expect(backup.family.world.gamehall).toEqual(played.world.gamehall)
+  })
+
+  it('旧存档缺少恐龙运动场时补默认，损坏拒绝，合法进度随备份往返',()=>{
+    const family=createFamily(now)
+    const legacy=JSON.parse(JSON.stringify(family))
+    delete legacy.world.action
+    const parsed=parseFamilyState(legacy)
+    expect(parsed.ok).toBe(true)
+    if(!parsed.ok)throw Error(parsed.error)
+    expect(parsed.family.world.action).toEqual(createActionProgress())
+
+    const invalid:((family:any)=>void)[]=[
+      family=>{family.world.action=null},
+      family=>{family.world.action.version=2},
+      family=>{family.world.action.records.ski.completedRounds=[true,false]},
+      family=>{family.world.action.records.egg.completedRounds=[true,1,false]},
+      family=>{family.world.action.records.flight.lastPlayedAt='not-a-time'},
+      family=>{delete family.world.action.records.flight},
+    ]
+    for(const mutate of invalid){
+      const broken=JSON.parse(JSON.stringify(family))
+      mutate(broken)
+      expect(parseFamilyState(broken).ok).toBe(false)
+    }
+
+    let played=parsed.family
+    for(let round=0;round<3;round++)played=recordActionRound(played,'egg',round,now).family
+    const backup=parseBackup(JSON.stringify(createBackup(played,now)))
+    expect(backup.ok).toBe(true)
+    if(backup.ok)expect(backup.family.world.action).toEqual(played.world.action)
+
+    const lower=JSON.parse(JSON.stringify(family))
+    lower.world.action.records.ski.lastPlayedAt=now.toLowerCase()
+    lower.world.action.records.ski.completedRounds[0]=true
+    const migrated=parseFamilyState(lower)
+    expect(migrated.ok).toBe(true)
+    if(migrated.ok)expect(migrated.family.world.action.records.ski.lastPlayedAt).toBe(now.toLowerCase())
   })
 
   it('试炼完成状态与里程碑、徽章、相册、技能和经验不一致时拒绝导入',()=>{

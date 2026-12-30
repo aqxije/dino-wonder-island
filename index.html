@@ -42,6 +42,7 @@
         <button id="home-world">群岛探索</button>
         <button id="home-trials" type="button">群岛试炼</button>
         <button id="home-gamehall" type="button">家庭游戏厅</button>
+        <button id="home-action" type="button">恐龙运动场</button>
         <button id="home-challenge">专注挑战</button>
         <button id="home-creator">创造工坊</button>
         <button id="home-lan" type="button">家庭协作</button>
@@ -482,6 +483,48 @@
         </div>
         <nav id="gamehall-rounds" aria-label="游戏关卡"></nav>
         <div id="gamehall-body"></div>
+      </section>
+    </div>
+  </dialog>
+  <dialog id="actionpark" aria-labelledby="action-title" data-view="cards" data-game="">
+    <button type="button" id="close-action" aria-label="关闭恐龙运动场">×</button>
+    <div class="action-head">
+      <p class="eyebrow">Dino Action Park</p>
+      <h2 id="action-title">恐龙运动场</h2>
+      <p id="action-sub">三款轻松动作游戏，每款 3 关。方向与动作分开，家长和孩子可以分工一起玩。</p>
+    </div>
+    <div class="action-topbar">
+      <div id="action-progress" role="status">0 / 9 关完成</div>
+      <div id="action-modes" role="group" aria-label="游玩人数">
+        <button type="button" data-action-mode="solo" aria-pressed="true">单人探索</button>
+        <button type="button" data-action-mode="duo" aria-pressed="false">亲子合作</button>
+      </div>
+    </div>
+    <ol class="action-order" aria-label="游玩顺序">
+      <li><b>1</b><span>选人数</span></li>
+      <li><b>2</b><span>选运动</span></li>
+      <li><b>3</b><span>热身出发</span></li>
+    </ol>
+    <div id="action-rolebar" hidden>
+      <p id="action-rolecopy"></p>
+      <button type="button" id="action-swap">交换分工</button>
+    </div>
+    <div id="action-status" role="status" hidden></div>
+    <div class="action-scroll">
+      <section id="action-cards" aria-label="选择动作游戏"></section>
+      <section id="action-stage" class="action-stage" hidden>
+        <div class="action-stage-head">
+          <div>
+            <small id="action-active-skill"></small>
+            <h3 id="action-active-title"></h3>
+            <p id="action-active-copy"></p>
+          </div>
+          <div class="action-stage-actions">
+            <button type="button" id="action-back">← 选其他运动</button>
+          </div>
+        </div>
+        <nav id="action-rounds" aria-label="运动关卡"></nav>
+        <div id="action-body"></div>
       </section>
     </div>
   </dialog>

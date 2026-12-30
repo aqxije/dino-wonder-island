@@ -17,12 +17,14 @@ import { river, riverOrigin } from './river'
 import { workshop } from './workshop'
 import { camp, campStart, campDodoStart, campfire } from './camp'
 import { echo } from './echo'
+import { mergeActionProgress } from './action'
 import { mountChallenge, renderChallengeRecord } from './challenge-ui'
 import { mountWorldBook } from './world-ui'
 import { mountCreator } from './creator-ui'
 import { mountLanRoom } from './lan-ui'
 import { mountTrials } from './trials-ui'
 import { mountGamehall } from './gamehall-ui'
+import { mountActionPark } from './action-ui'
 import { mountRoutine } from './routine-ui'
 import { unlock, chime, narrate as speak, soundSetting, stopVoice } from './sounds'
 import { distance, clear, straight, restingPlace } from './navigation'
@@ -272,6 +274,16 @@ function writeFamily(){
   if(storageBlocked)return {ok:false as const,error:storageBlocked}
   return writeFamilyValue(family)
 }
+function latestFamilyForAction():FamilyState|null{
+  let raw:string|null
+  try{raw=localStorage.getItem(FAMILY_STORAGE_KEY)}
+  catch{return cloneFamily(family)}
+  if(raw===null)return cloneFamily(family)
+  try{
+    const parsed=parseFamilyState(JSON.parse(raw))
+    return parsed.ok?parsed.family:null
+  }catch{return null}
+}
 function readSave():StoredSave|null{
   return family.adventure&&isAdventureData(family.adventure)?family.adventure:null
 }
@@ -294,11 +306,13 @@ function saveGame(){
   if(snapshot.stage==='crossing')snapshot.stage='build'
   const positions=walkingStage()?[girl,dodo,parent].map(character=>[character.pos.x,character.pos.z,character.root.rotation.y]):undefined
   const data:StoredSave={...snapshot,positions,revision:newRevision(),settings:{quality:String(quality.selectedIndex),sound:soundOn,focus:focusOn}}
+  let storedFamily:FamilyState|null=null
   try{
     const raw=localStorage.getItem(FAMILY_STORAGE_KEY)
     if(raw){
       const stored=parseFamilyState(JSON.parse(raw))
       if(!stored.ok)return saveFailure(storageBlocked??'存档读回失败，当前进度保留在本页。')
+      storedFamily=stored.family
       const remoteRevision=stored.family.adventure?.revision
       if(remoteRevision!==undefined&&remoteRevision!==revision){
         return saveFailure('另一页有更新的存档。当前进度保留在本页，未覆盖新档。')
@@ -308,10 +322,15 @@ function saveGame(){
     return saveFailure('本地存档读取失败，当前进度保留在本页。')
   }
   const previous=family.adventure
+  const previousAction=family.world.action
+  if(storedFamily){
+    family.world.action=mergeActionProgress(storedFamily.world.action,family.world.action)
+  }
   family.adventure=data
   const written=writeFamily()
   if(!written.ok){
     family.adventure=previous
+    family.world.action=previousAction
     return saveFailure(written.error)
   }
   revision=data.revision
@@ -355,7 +374,23 @@ function setGrowthStatus(text:string,kind:'info'|'error'|'success'='info'){
 }
 function commitFamily(next:FamilyState){
   const previous=family
-  family=next
+  let candidate=next
+  try{
+    const raw=localStorage.getItem(FAMILY_STORAGE_KEY)
+    if(raw){
+      const stored=parseFamilyState(JSON.parse(raw))
+      if(stored.ok){
+        candidate={
+          ...next,
+          world:{
+            ...next.world,
+            action:mergeActionProgress(stored.family.world.action,next.world.action),
+          },
+        }
+      }
+    }
+  }catch{}
+  family=candidate
   const written=writeFamily()
   if(!written.ok){
     family=previous
@@ -398,6 +433,14 @@ const trialsUI=mountTrials({
 })
 const gamehallUI=mountGamehall({
   family:()=>family,
+  commit:commitFamily,
+  stop:stopVoice,
+  unlock,
+  chime,
+})
+const actionUI=mountActionPark({
+  family:()=>family,
+  latestFamily:latestFamilyForAction,
   commit:commitFamily,
   stop:stopVoice,
   unlock,
@@ -703,6 +746,7 @@ function confirmPendingImport(){
   revision=family.adventure?.revision
   trialsUI.reset()
   gamehallUI.reset()
+  actionUI.reset()
   routineUI.refreshVisible()
   pendingImport=null;pendingImportSource=null
   refreshContinue();syncProfileUI()
@@ -731,7 +775,7 @@ function renderGrowth(){
   else renderSave()
 }
 function openGrowth(mode:'home'|'pause'|'camp',tab:GrowthTab='camp'){
-  if(story.open||rolePicker.open||roleBook.open||echoBook.open||challengeUI.isOpen()||worldUI.isOpen()||creatorUI.isOpen()||lanUI.isOpen()||trialsUI.isOpen()||gamehallUI.isOpen())return
+  if(story.open||rolePicker.open||roleBook.open||echoBook.open||challengeUI.isOpen()||worldUI.isOpen()||creatorUI.isOpen()||lanUI.isOpen()||trialsUI.isOpen()||gamehallUI.isOpen()||actionUI.isOpen())return
   stopVoice();tip.style.opacity='0'
   if(menu.open)menu.close()
   growthMode=mode
@@ -1060,12 +1104,12 @@ function goTitle(){
   reopenPauseAfterGrowth=false
   if(story.open)story.close();if(ui.book.open)ui.book.close();if(menu.open)menu.close()
   if(rolePicker.open)rolePicker.close();if(roleBook.open)roleBook.close();if(growth.open)growth.close()
-  challengeUI.close();worldUI.close();creatorUI.close();lanUI.close();trialsUI.close();gamehallUI.close()
+  challengeUI.close();worldUI.close();creatorUI.close();lanUI.close();trialsUI.close();gamehallUI.close();actionUI.close()
   started=false;home.hidden=false
   hidePanels();refreshContinue()
 }
 function openSettings(){
-  if(story.open||rolePicker.open||roleBook.open||echoBook.open||growth.open||challengeUI.isOpen()||worldUI.isOpen()||creatorUI.isOpen()||lanUI.isOpen()||trialsUI.isOpen()||gamehallUI.isOpen())return
+  if(story.open||rolePicker.open||roleBook.open||echoBook.open||growth.open||challengeUI.isOpen()||worldUI.isOpen()||creatorUI.isOpen()||lanUI.isOpen()||trialsUI.isOpen()||gamehallUI.isOpen()||actionUI.isOpen())return
   menuMode='settings'
   byId('menu-title').textContent='设置'
   byId('menu-copy').textContent='调整画质、旁白和专注模式，随时可以回来。'
@@ -1143,7 +1187,7 @@ function showPauseMenu(){
   if(!menu.open)menu.showModal()
 }
 function pause(){
-  if(!started||menu.open||ui.book.open||story.open||echoBook.open||rolePicker.open||roleBook.open||growth.open||challengeUI.isOpen()||worldUI.isOpen()||creatorUI.isOpen()||lanUI.isOpen()||trialsUI.isOpen()||gamehallUI.isOpen())return
+  if(!started||menu.open||ui.book.open||story.open||echoBook.open||rolePicker.open||roleBook.open||growth.open||challengeUI.isOpen()||worldUI.isOpen()||creatorUI.isOpen()||lanUI.isOpen()||trialsUI.isOpen()||gamehallUI.isOpen()||actionUI.isOpen())return
   saveGame()
   showPauseMenu()
 }
@@ -1159,6 +1203,7 @@ byId('home-challenge').onclick=()=>{if(!routineUI.beginActivity())return;unlock(
 byId('home-world').onclick=()=>{if(!routineUI.beginActivity())return;unlock();worldUI.open()}
 byId('home-trials').onclick=()=>{if(!routineUI.beginActivity())return;unlock();trialsUI.open()}
 byId('home-gamehall').onclick=()=>{if(!routineUI.beginActivity())return;unlock();gamehallUI.open()}
+byId('home-action').onclick=()=>{if(!routineUI.beginActivity())return;unlock();actionUI.open()}
 byId('home-creator').onclick=()=>{if(!routineUI.beginActivity())return;unlock();creatorUI.open()}
 byId('home-lan').onclick=()=>{if(!routineUI.beginActivity())return;unlock();lanUI.open()}
 byId('world-trials').onclick=()=>{
@@ -1217,7 +1262,7 @@ for(const setting of [quality,soundSelect,focusSelect])setting.onchange=()=>{
   saveGame()
 }
 window.onkeydown=e=>{
-  if(!started||menu.open||ui.book.open||story.open||echoBook.open||rolePicker.open||roleBook.open||growth.open||challengeUI.isOpen()||worldUI.isOpen()||creatorUI.isOpen()||lanUI.isOpen()||trialsUI.isOpen()||gamehallUI.isOpen())return
+  if(!started||menu.open||ui.book.open||story.open||echoBook.open||rolePicker.open||roleBook.open||growth.open||challengeUI.isOpen()||worldUI.isOpen()||creatorUI.isOpen()||lanUI.isOpen()||trialsUI.isOpen()||gamehallUI.isOpen()||actionUI.isOpen())return
   if(e.key==='Escape'){e.preventDefault();pause();return}
   if(!walkingStage())return
   if(e.code==='Space'&&!e.repeat&&e.target===document.body)hello()
@@ -1255,7 +1300,7 @@ function separation(){
   return Math.hypot(a.x-b.x,a.y-b.y)
 }
 canvas.onpointerdown=e=>{
-  if(!walkingStage()||story.open||menu.open||ui.book.open||rolePicker.open||roleBook.open||growth.open||challengeUI.isOpen()||worldUI.isOpen()||creatorUI.isOpen()||lanUI.isOpen()||trialsUI.isOpen()||gamehallUI.isOpen())return
+  if(!walkingStage()||story.open||menu.open||ui.book.open||rolePicker.open||roleBook.open||growth.open||challengeUI.isOpen()||worldUI.isOpen()||creatorUI.isOpen()||lanUI.isOpen()||trialsUI.isOpen()||gamehallUI.isOpen()||actionUI.isOpen())return
   canvas.setPointerCapture(e.pointerId)
   pointers.set(e.pointerId,{x:e.clientX,y:e.clientY});travel=pointers.size===1?0:50
 }
@@ -1355,7 +1400,7 @@ scene.executeWhenReady(()=>{
     if(menu.open||growth.open)game.pauseTime+=seconds
     else if(ui.givingHelp)game.helpTime+=seconds
     else if(!story.open&&game.stage!=='returned')game.playTime+=seconds
-    if(menu.open||ui.book.open||story.open||echoBook.open||rolePicker.open||roleBook.open||growth.open||challengeUI.isOpen()||worldUI.isOpen()||creatorUI.isOpen()||lanUI.isOpen()||trialsUI.isOpen()||gamehallUI.isOpen())return
+    if(menu.open||ui.book.open||story.open||echoBook.open||rolePicker.open||roleBook.open||growth.open||challengeUI.isOpen()||worldUI.isOpen()||creatorUI.isOpen()||lanUI.isOpen()||trialsUI.isOpen()||gamehallUI.isOpen()||actionUI.isOpen())return
     update(Math.min(seconds,.08))
     scene.render()
   })
@@ -1368,8 +1413,9 @@ window.setInterval(()=>{
   const elapsed=Math.min(5,Math.max(0,(now-routineTickAt)/1000))
   routineTickAt=now
   const playing=!document.hidden&&(
-    (started&&!menu.open&&!growth.open)||
-    challengeUI.isOpen()||worldUI.isOpen()||creatorUI.isOpen()||lanUI.isOpen()||trialsUI.isOpen()||gamehallUI.isOpen()
+    (started&&!menu.open&&!growth.open&&!actionUI.isOpen())||
+    challengeUI.isOpen()||worldUI.isOpen()||creatorUI.isOpen()||lanUI.isOpen()||trialsUI.isOpen()||gamehallUI.isOpen()||
+    (actionUI.isOpen()&&!actionUI.isPaused())
   )
   if(playing)routineUI.tick(elapsed)
   else routineUI.refreshVisible()

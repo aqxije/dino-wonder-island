@@ -1,5 +1,14 @@
 import type { Crossing, Difficulty, SavedGame, Stage, Track } from './adventure'
 import {
+  ACTION_GAMES,
+  ACTION_GAME_ROUND_COUNT,
+  createActionProgress,
+  readActionProgress,
+  recordActionRoundProgress,
+  type ActionGameId,
+  type ActionProgressState,
+} from './action'
+import {
   createChallengeProfile,
   isChallengeProfile,
   type ChallengeProfile,
@@ -91,6 +100,7 @@ export interface FamilyWorld {
   creations:CreationLevel[]
   trials:TrialProgressState
   gamehall:GamehallProgressState
+  action:ActionProgressState
 }
 
 export interface AdventureSettings {
@@ -323,6 +333,7 @@ export function createFamily(now=new Date().toISOString()):FamilyState{
       creations:[],
       trials:createTrialProgress(),
       gamehall:createGamehallProgress(),
+      action:createActionProgress(),
     },
     adventure:null,
     routine:createRoutineSettings(),
@@ -585,6 +596,28 @@ export function recordGamehallRound(
   }
 }
 
+export function recordActionRound(
+  family:FamilyState,
+  gameId:ActionGameId,
+  roundIndex:number,
+  now=new Date().toISOString(),
+):{family:FamilyState;ok:boolean;error?:string;firstRound?:boolean;completedGame?:boolean}{
+  if(!gameId||!ACTION_GAMES.some(game=>game.id===gameId))
+    return {family,ok:false,error:'没有找到这组恐龙运动。'}
+  if(!Number.isInteger(roundIndex)||roundIndex<0||roundIndex>=ACTION_GAME_ROUND_COUNT)
+    return {family,ok:false,error:'运动关卡编号无效。'}
+  const checked=recordActionRoundProgress(family.world.action,gameId,roundIndex,now)
+  if(checked.error)return {family,ok:false,error:checked.error}
+  const next=cloneFamily(family)
+  next.world.action=checked.state
+  return {
+    family:next,
+    ok:true,
+    firstRound:checked.firstRound,
+    completedGame:checked.completedGame,
+  }
+}
+
 const CREATION_LIMIT=12
 const CREATION_ID=/^creation-[a-z0-9-]+$/i
 
@@ -784,6 +817,7 @@ export function parseFamilyState(value:unknown):{ok:true;family:FamilyState}|{ok
   if(!isRecord(value.world))return {ok:false,error:'家庭存档中的共享世界不完整。'}
   const world=value.world
   const gamehall=readGamehallProgress(world.gamehall)
+  const action=readActionProgress(world.action)
   if(!isUniqueStringArray(world.milestones,[...MILESTONE_IDS])||
     !isUniqueStringArray(world.badges)||
     !isUniqueStringArray(world.discovered,DISCOVERY_IDS)||
@@ -797,6 +831,7 @@ export function parseFamilyState(value:unknown):{ok:true;family:FamilyState}|{ok
     (world.expedition!==undefined&&!isExpeditionState(world.expedition))||
     (world.trials!==undefined&&!isTrialProgressState(world.trials))||
     !gamehall||
+    !action||
     (world.creations!==undefined&&(!Array.isArray(world.creations)||world.creations.length>CREATION_LIMIT||
       !world.creations.every(isCreationLevel)||
       new Set(world.creations.map(creation=>(creation as CreationLevel).id)).size!==world.creations.length||
@@ -819,6 +854,7 @@ export function parseFamilyState(value:unknown):{ok:true;family:FamilyState}|{ok
     creations:world.creations===undefined?[]:clone(world.creations as CreationLevel[]),
     trials:world.trials===undefined?createTrialProgress():clone(world.trials as TrialProgressState),
     gamehall,
+    action,
   }
   return {ok:true,family:clone({
     version:2,
