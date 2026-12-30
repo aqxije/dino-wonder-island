@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#235849">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="data:,">
+  <title>奇迹龙岛 · 豆豆回家</title>
+</head>
+<body>
+  <canvas id="world" aria-label="奇迹龙岛，点地面移动，点豆豆打招呼"></canvas>
+  <div id="corners"></div>
+  <div id="loading">正在走进迷雾森林…</div>
+  <div id="save-error" hidden role="alert">未能保存进度，请检查浏览器存储空间。</div>
+  <div id="routine-notice" popover="manual" role="status" aria-live="polite">
+    <div>
+      <strong id="routine-notice-title">休息提醒</strong>
+      <p id="routine-notice-text"></p>
+    </div>
+    <button id="routine-notice-close" type="button">知道了</button>
+  </div>
+  <section id="home" aria-label="奇迹龙岛主菜单">
+    <div class="home-card">
+      <p class="eyebrow">Dino Wonder Island</p>
+      <h1>奇迹龙岛</h1>
+      <p class="tagline">去发现，去思考，去创造。</p>
+      <p class="home-story">豆豆和家人在迁徙路上走散了。沿着森林的足迹，陪它找到家人吧！</p>
+      <div class="home-actions">
+        <button id="new-game" class="home-primary">开始冒险</button>
+        <button id="coop-game">亲子同行</button>
+        <button id="continue-game" hidden>继续冒险</button>
+      </div>
+      <div class="home-options">
+        <label>难度
+          <select id="difficulty">
+            <option value="easy">入门</option>
+            <option value="normal" selected>普通</option>
+            <option value="advanced">进阶</option>
+          </select>
+        </label>
+        <button id="home-world">群岛探索</button>
+        <button id="home-trials" type="button">群岛试炼</button>
+        <button id="home-gamehall" type="button">家庭游戏厅</button>
+        <button id="home-challenge">专注挑战</button>
+        <button id="home-creator">创造工坊</button>
+        <button id="home-lan" type="button">家庭协作</button>
+        <button id="home-settings">设置</button>
+      </div>
+      <div class="home-growth">
+        <button id="home-profile" aria-label="查看家庭档案"><span>当前玩家</span><strong id="home-profile-name">🧒 小探险家</strong></button>
+        <button id="home-growth">成长手册</button>
+      </div>
+      <p class="home-foot">一个人也能冒险 · 一家人可以同行</p>
+    </div>
+  </section>
+  <header>
+    <button id="journal" class="sign" aria-label="查看足迹记录">
+      <svg viewBox="0 0 48 48" aria-hidden="true"><g transform="rotate(-18 24 24)" fill="currentColor"><path d="M11 25Q1 8 11 13L18 19Q18 2 24 2Q30 2 30 19L37 13Q47 8 37 25C32 34 34 43 24 43S16 34 11 25Z"/></g></svg>
+      <span id="task">寻找足迹</span>
+      <span id="count">0/2</span>
+    </button>
+    <div class="tools">
+      <button id="growth-button" title="成长手册" aria-label="打开成长手册" hidden>
+        <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 7c4-1 7 0 11 3 4-3 7-4 11-3v18c-4-1-7 0-11 3-4-3-7-4-11-3Z"/><path d="M16 10v18"/></svg>
+      </button>
+      <button id="help" aria-label="豆豆提示" title="豆豆提示">
+        <svg viewBox="0 0 32 32" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" fill="#ffd349"><path d="M12 22C12 17 7 18 7 11a9 9 0 0 1 18 0c0 7-5 6-5 11Z"/><path d="M12 26h8m-6 4h4M16 21v-7l-3-3m3 3 3-3" fill="none"/></svg>
+      </button>
+      <button id="reset" title="镜头回正" aria-label="镜头回正"><svg viewBox="0 0 32 32"><path d="M6 14a11 11 0 1 1 2 9M5 6v9h9" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="pause" aria-label="暂停"><svg viewBox="0 0 32 32" fill="currentColor"><rect x="7" y="5" width="6.5" height="22" rx="3"/><rect x="18.5" y="5" width="6.5" height="22" rx="3"/></svg></button>
+    </div>
+  </header>
+  <div id="team" class="team-panel" hidden aria-label="亲子同行四步引导">
+    <div class="team-guide" role="status" aria-live="polite">
+      <span class="team-guide-kicker">亲子同行 · 按 ① → ② → ③ → ④ 做</span>
+      <strong id="team-guide-title">第 1 步 · 确认谁操作</strong>
+      <small id="team-guide-copy">现在轮到孩子。要换搭档，点“① 换人”；确定后点“② 职业”。</small>
+    </div>
+    <div class="team-actions">
+      <button id="role" class="team-pill" aria-label="第1步：当前由孩子操作，点击换给家长">① 当前：孩子 · 换人</button>
+      <button id="team-role" class="team-pill" aria-label="第2步：给当前队员选择职业">② 职业：探险家</button>
+      <button id="team-note" class="team-pill" aria-label="第3步：查看当前职业的分工线索">③ 分工笔记</button>
+      <button id="team-leader" class="team-pill" aria-label="第4步：当前小队长是孩子，点击交接">④ 队长：孩子</button>
+    </div>
+  </div>
+  <div id="tip" role="status">走近两串脚印，点放大镜观察</div>
+  <button id="depart" class="go" hidden>出发寻找线索</button>
+  <button id="look" title="观察身边的线索" aria-label="观察">
+    <svg viewBox="0 0 64 64">
+      <path stroke="#64391c" stroke-width="13" stroke-linecap="round" d="M36 36L54 54"/>
+      <path stroke="#ffc750" stroke-width="8" stroke-linecap="round" d="M36 36L54 54"/>
+      <circle cx="25" cy="25" r="22" fill="#ffce56" stroke="#693b21" stroke-width="2.5"/>
+      <circle cx="25" cy="25" r="16" fill="#89dfe3" stroke="#ac6426" stroke-width="2"/>
+      <path stroke="white" fill="none" stroke-width="4" stroke-linecap="round" d="M15 23Q17 16 23 15"/>
+    </svg>
+  </button>
+  <div id="sockets" hidden></div>
+  <section id="workshop" hidden aria-label="过河工坊">
+    <div id="feedback" role="status"></div>
+    <div class="bench">
+      <div id="materials"></div>
+      <button id="check" class="go">试过河</button>
+    </div>
+    <div class="actions">
+      <button id="switch"></button>
+      <button id="rules">看图纸</button>
+      <button id="flip">翻面检查</button>
+      <button id="anchor" hidden>固定桥端</button>
+      <button id="leader-go" hidden>队长确认出发</button>
+    </div>
+  </section>
+  <section id="finish" hidden>
+    <strong id="finish-title">一起到对岸啦！</strong>
+    <span id="discovery"></span>
+    <div class="actions">
+      <button id="find-family" class="go">去找家人</button>
+      <button id="another" class="go">换条路试试</button>
+      <button id="replay">重玩</button>
+    </div>
+  </section>
+  <dialog id="story" aria-labelledby="story-title">
+    <h2 id="story-title"></h2>
+    <p id="story-text"></p>
+    <button id="story-action" class="go">出发</button>
+    <button id="story-exit" hidden>保存并回到标题</button>
+  </dialog>
+  <dialog id="echo" aria-labelledby="echo-title">
+    <h2 id="echo-title"></h2>
+    <div id="cue"></div>
+    <div id="echo-keys"></div>
+    <p id="echo-info" role="status"></p>
+    <div class="actions"><button id="back-echo">返回</button><button id="listen" class="go">▷ 听叫声</button></div>
+  </dialog>
+  <dialog id="role-picker" aria-labelledby="role-title">
+    <button id="close-role-picker" aria-label="关闭职业选择">×</button>
+    <h2 id="role-title">选择职业</h2>
+    <p id="role-copy">选一个职业，和同伴说出你的发现。</p>
+    <div id="role-options"></div>
+  </dialog>
+  <dialog id="role-book" aria-labelledby="role-book-title">
+    <button id="close-role-book" aria-label="关闭分工笔记">×</button>
+    <h2 id="role-book-title">分工线索</h2>
+    <p id="role-book-text"></p>
+    <p id="role-book-foot" class="role-book-foot">把这条线索说给同伴听。另一位需要查看分工时，再从 ① 换人开始。</p>
+  </dialog>
+  <dialog id="growth" aria-labelledby="growth-title">
+    <button id="close-growth" aria-label="合上成长手册">×</button>
+    <div class="growth-head">
+      <p class="eyebrow">Dino Family Journal</p>
+      <h2 id="growth-title">萌芽成长手册</h2>
+      <p id="growth-sub">一起记下今天的发现。</p>
+    </div>
+    <nav id="growth-tabs" aria-label="成长手册页面">
+      <button data-tab="camp" class="active">营地</button>
+      <button data-tab="book">图鉴</button>
+      <button data-tab="album">相册</button>
+      <button data-tab="routine">节奏</button>
+      <button data-tab="record">家长记录</button>
+      <button data-tab="save">家庭存档</button>
+    </nav>
+    <div id="growth-status" role="status" hidden></div>
+    <div id="growth-body"></div>
+  </dialog>
+  <dialog id="challenge" aria-labelledby="challenge-title">
+    <button id="close-challenge" aria-label="关闭专注挑战">×</button>
+    <div class="challenge-head">
+      <p class="eyebrow">Focus &amp; Discovery</p>
+      <h2 id="challenge-title">专注挑战</h2>
+      <p id="challenge-sub">选一类观察任务，或者到恐龙观察站安静看一会儿。</p>
+    </div>
+    <nav id="challenge-modes" aria-label="挑战模式">
+      <button data-mode="task" class="active" aria-selected="true">专注任务</button>
+      <button data-mode="station" aria-selected="false">恐龙观察站</button>
+    </nav>
+    <section id="challenge-settings" aria-label="挑战难度与个性化">
+      <div class="challenge-setting-row">
+        <label for="challenge-level">总难度
+          <select id="challenge-level">
+            <option value="baby">恐龙宝宝</option>
+            <option value="observer">小小观察员</option>
+            <option value="explorer" selected>森林探险家</option>
+            <option value="researcher">龙岛研究员</option>
+            <option value="sage">远古智者</option>
+            <option value="master">龙岛大师</option>
+          </select>
+        </label>
+        <label class="challenge-lock" for="challenge-lock">
+          <input id="challenge-lock" type="checkbox">
+          <span>锁定当前难度</span>
+        </label>
+      </div>
+      <details id="challenge-dimension-details">
+        <summary>按挑战方向细调难度</summary>
+        <div id="challenge-dimensions"></div>
+      </details>
+      <p id="challenge-plan" class="challenge-plan">偏好只会在下一题生效，当前题保持不变。</p>
+    </section>
+    <div id="challenge-status" role="status" hidden></div>
+    <div id="challenge-home">
+      <section id="challenge-library" aria-label="专注任务库"></section>
+      <section id="challenge-tasks" aria-label="任务内容" hidden></section>
+      <section id="challenge-station-list" aria-label="恐龙观察站" hidden></section>
+    </div>
+    <section id="challenge-task" aria-live="polite" hidden></section>
+  </dialog>
+  <dialog id="worldbook" aria-labelledby="worldbook-title" data-weather="sunny">
+    <button id="close-worldbook" aria-label="合上群岛地图">×</button>
+    <div class="world-head">
+      <p class="eyebrow">Island Expedition</p>
+      <h2 id="worldbook-title">群岛探索</h2>
+      <p id="worldbook-sub">沿着天气和生态线索，在不同区域之间往返调查。</p>
+      <button type="button" id="world-trials">打开群岛试炼</button>
+    </div>
+    <div id="worldbook-status" role="status" hidden></div>
+    <div class="world-overview">
+      <section id="world-weather" aria-live="polite">
+        <span class="world-weather-icon" aria-hidden="true">☀️</span>
+        <div><small>当前天气</small><strong>晴天</strong><p>红岩暖路可通行，阳光帮助辨认影子。</p></div>
+      </section>
+      <section id="world-progress" aria-label="群岛调查进度">
+        <small>群岛调查</small>
+        <strong>0 / 3 种新恐龙</strong>
+        <div class="world-progress-bar" aria-hidden="true"><i style="width:0%"></i></div>
+        <p>访问所有区域并完成三种新物种观察。</p>
+      </section>
+    </div>
+    <div class="world-scroll">
+      <section class="world-section" aria-labelledby="world-map-title">
+        <div class="world-section-head"><h3 id="world-map-title">群岛地图</h3><small id="world-day-label">天气会随游戏时间变化</small></div>
+        <div id="world-map"></div>
+      </section>
+      <section id="world-region-panel" aria-live="polite">
+        <p class="world-empty">正在整理群岛地图…</p>
+      </section>
+      <section class="world-section" aria-labelledby="world-connections-title">
+        <div class="world-section-head"><h3 id="world-connections-title">可走路线</h3><small>天气会打开或暂时关闭部分道路</small></div>
+        <div id="world-connections"></div>
+        <div class="world-actions">
+          <button id="world-wait" class="world-action">等下一次天气变化</button>
+          <button id="world-observe" class="go world-action" disabled>观察这里的恐龙</button>
+        </div>
+      </section>
+      <section id="world-task-panel" aria-labelledby="world-task-title">
+        <div class="world-section-head"><h3 id="world-task-title">今日巡访线索</h3><small>任务会先检查是否可达</small></div>
+      <div id="world-task-body"><p class="world-empty">还没有随机任务。生成本次线索后，地图和天气会给你一条可行路线。</p></div>
+        <div class="world-actions">
+          <button id="world-new-task" class="go world-action">生成今日线索</button>
+          <button id="world-task-hint" class="world-action" hidden>给一点思路</button>
+          <button id="world-complete-task" class="go world-action" hidden>记录当前发现</button>
+        </div>
+      </section>
+      <section class="world-section" aria-labelledby="world-quests-title">
+        <div class="world-section-head"><h3 id="world-quests-title">生态支线</h3><small>在合适天气里安静观察</small></div>
+        <div id="world-sidequests"></div>
+      </section>
+    </div>
+  </dialog>
+  <dialog id="creator" aria-labelledby="creator-title">
+    <button id="close-creator" aria-label="关闭创造工坊">×</button>
+    <div class="creator-head">
+      <p class="eyebrow">Family Workshop</p>
+      <h2 id="creator-title">创造工坊</h2>
+      <p id="creator-sub">摆一条能走通的小路，加入机关，再把作品交给家人试玩。</p>
+    </div>
+    <nav id="creator-modes" aria-label="创造工坊模式">
+      <button type="button" data-creator-mode="edit" class="active" aria-selected="true">编辑关卡</button>
+      <button type="button" data-creator-mode="library" aria-selected="false">家庭作品</button>
+    </nav>
+    <div id="creator-status" role="status" hidden></div>
+    <div id="creator-edit" class="creator-view">
+      <div class="creator-name-row">
+        <label for="creator-name">作品名字
+          <input id="creator-name" maxlength="24" autocomplete="off" placeholder="最多 24 个字">
+        </label>
+        <span class="creator-rule">踩到 ⚡ 才能通过 🌉；到达 🚩 前要收齐 🍃</span>
+      </div>
+      <div class="creator-editor-layout">
+        <section class="creator-board-panel" aria-label="关卡画布">
+          <div id="creator-grid"></div>
+          <p class="creator-legend">点选一种工具，再点地图格子修改。起点和终点各只能有一个。</p>
+        </section>
+        <section class="creator-tools-panel" aria-label="建造工具与操作">
+          <div class="creator-section-head">
+            <h3>选择工具</h3>
+            <small>先摆路，再放机关</small>
+          </div>
+          <div id="creator-palette"></div>
+          <div class="creator-actions">
+            <button type="button" id="creator-example">示例关卡</button>
+            <button type="button" id="creator-blank">空白画布</button>
+            <button type="button" id="creator-validate" class="creator-check">检查路线</button>
+            <button type="button" id="creator-save" class="go">验证并保存</button>
+          </div>
+        </section>
+      </div>
+    </div>
+    <div id="creator-library" class="creator-view" hidden>
+      <div class="creator-section-head">
+        <h3>家庭作品库</h3>
+        <small>验证并保存后，家人可以在这里试玩</small>
+      </div>
+      <div id="creator-gallery"></div>
+    </div>
+    <div id="creator-play" class="creator-view" hidden>
+      <div class="creator-section-head">
+        <h3 id="creator-play-title">试玩关卡</h3>
+        <small id="creator-play-author"></small>
+      </div>
+      <div class="creator-play-layout">
+        <section class="creator-board-panel" aria-label="试玩地图">
+          <div id="creator-play-grid"></div>
+          <p id="creator-play-status" role="status">用方向键或下方按钮移动。</p>
+        </section>
+        <section class="creator-play-panel">
+          <div id="creator-play-controls" class="creator-dpad" aria-label="移动方向">
+            <button type="button" data-move="up" aria-label="向上走">↑</button>
+            <button type="button" data-move="left" aria-label="向左走">←</button>
+            <button type="button" data-move="down" aria-label="向下走">↓</button>
+            <button type="button" data-move="right" aria-label="向右走">→</button>
+          </div>
+          <div class="creator-play-actions">
+            <button type="button" id="creator-play-restart">重新试玩</button>
+            <button type="button" id="creator-play-back" class="go">回到作品库</button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </dialog>
+  <dialog id="lanroom" aria-labelledby="lan-title" data-view="entry">
+    <button id="close-lan" type="button" aria-label="关闭家庭协作">×</button>
+    <div class="lan-head">
+      <p class="eyebrow">Family LAN</p>
+      <h2 id="lan-title">家庭协作</h2>
+      <p id="lan-sub">同一 Wi-Fi 下的两台设备一起搭木桥。只同步昵称和房间局面，不上传家庭存档。</p>
+    </div>
+    <div id="lan-status" role="status" hidden></div>
+    <section id="lan-entry" class="lan-view" aria-label="创建或加入家庭协作房间">
+      <div class="lan-card">
+        <label class="lan-field" for="lan-name">你的昵称
+          <input id="lan-name" type="text" maxlength="12" autocomplete="nickname" placeholder="最多 12 个字">
+        </label>
+        <button type="button" id="lan-create" class="go">创建房间</button>
+        <div class="lan-divider"><span>或加入已有房间</span></div>
+        <div class="lan-join-row">
+          <label class="lan-field" for="lan-code">6 位房间码
+            <input id="lan-code" type="text" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="例如 ABC234">
+          </label>
+          <button type="button" id="lan-join">加入房间</button>
+        </div>
+      </div>
+      <p class="lan-service-note">电脑需要运行家庭协作服务。手机、平板和电脑连接到同一个家庭 Wi‑Fi 后，打开邀请地址即可一起玩。</p>
+    </section>
+    <section id="lan-lobby" class="lan-view" aria-label="协作房间大厅" hidden>
+      <div class="lan-code-card">
+        <div>
+          <span>房间码</span>
+          <strong id="lan-code-display">------</strong>
+        </div>
+        <div class="lan-invite-row">
+          <label class="lan-field" for="lan-url">邀请地址
+            <input id="lan-url" type="text" readonly>
+          </label>
+          <button type="button" id="lan-copy">复制邀请</button>
+        </div>
+      </div>
+      <div class="lan-lobby-layout">
+        <section class="lan-panel">
+          <div class="lan-section-head">
+            <h3>搭档</h3>
+            <small>两个座位到齐后，其他人无法加入</small>
+          </div>
+          <div id="lan-players" class="lan-players"></div>
+        </section>
+        <section class="lan-panel lan-role-panel">
+          <div class="lan-section-head">
+            <h3>分工准备</h3>
+            <small>开局后角色固定</small>
+          </div>
+          <p id="lan-role-help">领航员看路线规则，工程师看木板裂纹。双方交换线索，再把木桥搭稳。</p>
+          <div class="lan-lobby-actions">
+            <button type="button" id="lan-swap-role">交换角色</button>
+            <button type="button" id="lan-start" class="go">等待搭档上线</button>
+          </div>
+        </section>
+      </div>
+    </section>
+    <section id="lan-game" class="lan-view" aria-label="双人木桥协作" hidden>
+      <div class="lan-game-top">
+        <div class="lan-seat">
+          <span>你的角色</span>
+          <strong id="lan-role-label">领航员</strong>
+        </div>
+        <div id="lan-connection" class="lan-connection">正在连接</div>
+      </div>
+      <div class="lan-game-layout">
+        <section class="lan-panel">
+          <div class="lan-section-head">
+            <h3 id="lan-clue-title">专属线索</h3>
+            <small>只显示在你的设备上</small>
+          </div>
+          <ul id="lan-clue" class="lan-clue"></ul>
+          <div class="lan-slots-wrap">
+            <h3>三块木板的顺序</h3>
+            <div id="lan-slots" class="lan-slots" aria-label="已摆放的木板"></div>
+          </div>
+          <p id="lan-message" class="lan-message" role="status">先交换线索，再一起选木板。</p>
+          <button type="button" id="lan-confirm" class="go">等待工程师摆板</button>
+        </section>
+        <section class="lan-panel">
+          <div class="lan-section-head">
+            <h3 id="lan-board-title">木板材料</h3>
+            <small id="lan-board-help">工程师点选木板，点已放的木板可以取回</small>
+          </div>
+          <div id="lan-boards" class="lan-boards"></div>
+          <p class="lan-game-note">工程师负责摆板和取回，领航员负责确认路线。双方都要在线合作。</p>
+        </section>
+      </div>
+    </section>
+    <section id="lan-complete" class="lan-view" hidden>
+      <div class="lan-complete-card">
+        <div class="lan-complete-icon" aria-hidden="true">🌉</div>
+        <h3>木桥搭稳啦！</h3>
+        <p id="lan-complete-copy">领航员的路线规则和工程师的材料观察合在一起，你们一起完成了协作。</p>
+        <button type="button" id="lan-new" class="go">创建新房间</button>
+      </div>
+    </section>
+  </dialog>
+  <dialog id="trials" aria-labelledby="trials-title">
+    <button type="button" id="close-trials" aria-label="关闭群岛试炼">×</button>
+    <div class="trials-head">
+      <p class="eyebrow">Island Thinking Trials</p>
+      <h2 id="trials-title">群岛试炼</h2>
+      <p id="trials-sub">把观察、规划和照料放进同一次探索。没有倒计时，可以慢慢想，也可以马上重试。</p>
+    </div>
+    <div id="trials-progress" role="status">0 / 3 项试炼完成</div>
+    <div id="trials-status" role="status" hidden></div>
+    <div class="trials-scroll">
+      <section id="trials-cards" aria-label="选择试炼"></section>
+      <section id="trials-stage" class="trials-stage" hidden>
+        <div class="trials-stage-head">
+          <div>
+            <small id="trials-active-region"></small>
+            <h3 id="trials-active-title"></h3>
+            <p id="trials-active-copy"></p>
+          </div>
+          <span id="trials-active-skill"></span>
+        </div>
+        <nav id="trials-rounds" aria-label="试炼轮次"></nav>
+        <div id="trials-body"></div>
+      </section>
+    </div>
+  </dialog>
+  <dialog id="gamehall" aria-labelledby="gamehall-title">
+    <button type="button" id="close-gamehall" aria-label="关闭家庭游戏厅">×</button>
+    <div class="gamehall-head">
+      <p class="eyebrow">Family Play Room</p>
+      <h2 id="gamehall-title">家庭游戏厅</h2>
+      <p id="gamehall-sub">每类 6 关，选一款开始吧。可以自己玩，也可以和家人轮流玩。</p>
+    </div>
+    <div class="gamehall-topbar">
+      <div id="gamehall-progress" role="status">0 / 24 关完成</div>
+      <span id="gamehall-turn" role="status" aria-live="polite" aria-atomic="true"></span>
+      <div id="gamehall-modes" aria-label="家庭游戏人数">
+        <button type="button" data-gamehall-mode="solo" aria-pressed="true">单人探索</button>
+        <button type="button" data-gamehall-mode="duo" aria-pressed="false">亲子轮流</button>
+      </div>
+    </div>
+    <div id="gamehall-status" role="status" hidden></div>
+    <div class="gamehall-scroll">
+      <section id="gamehall-cards" aria-label="选择家庭游戏"></section>
+      <section id="gamehall-stage" class="gamehall-stage" hidden>
+        <div class="gamehall-stage-head">
+          <div>
+            <small id="gamehall-active-skill"></small>
+            <h3 id="gamehall-active-title"></h3>
+            <p id="gamehall-active-copy"></p>
+          </div>
+          <div class="gamehall-stage-actions">
+            <button type="button" id="gamehall-back">← 选其他游戏</button>
+          </div>
+        </div>
+        <nav id="gamehall-rounds" aria-label="游戏关卡"></nav>
+        <div id="gamehall-body"></div>
+      </section>
+    </div>
+  </dialog>
+  <dialog id="book" aria-labelledby="page-title">
+    <button id="close-book" aria-label="合上手册">×</button>
+    <h2 id="page-title"></h2>
+    <div id="page"></div>
+  </dialog>
+  <dialog id="menu">
+    <h1 id="menu-title">休息一下</h1>
+    <p id="menu-copy">点击地面移动，拖动画面转动视角。<br>滚轮或双指缩放，放大镜观察足迹。</p>
+    <label>画质<select id="quality"><option>流畅</option><option selected>标准</option><option>高清</option><option>极致</option></select></label>
+    <label>声音<select id="sound"><option value="on" selected>开</option><option value="off">关</option></select></label>
+    <label>专注模式<select id="focus-mode"><option value="off" selected>关</option><option value="on">开</option></select></label>
+    <output id="perf"></output>
+    <p id="offline">正在准备离线冒险…</p>
+    <button id="menu-growth" hidden>打开成长手册</button>
+    <button id="resume">继续探险</button>
+    <button id="to-title">保存并回到标题</button>
+  </dialog>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

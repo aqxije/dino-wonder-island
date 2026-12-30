@@ -1,0 +1,9 @@
+{
+  "name": "奇迹龙岛 · 豆豆回家",
+  "short_name": "奇迹龙岛",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#275b55",
+  "theme_color": "#235849",
+  "lang": "zh-CN"
+}

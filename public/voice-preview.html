@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#235849">
+  <title>奇迹龙岛 · 声线试听</title>
+  <style>
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;padding:28px 16px 120px;color:#5f381b;background:radial-gradient(circle at 12% 8%,#fff4b8 0 8%,transparent 9%),linear-gradient(145deg,#19574f,#2c775b);font:600 16px/1.65 "Noto Sans CJK SC","Microsoft YaHei",sans-serif}
+    main{width:min(100%,940px);margin:auto}
+    header{padding:22px 26px;text-align:center;color:#fff9df;background:#103f37d9;border:2px solid #d8e8bd;border-radius:28px;box-shadow:0 8px 24px #09241f55}
+    h1{margin:0;font-size:clamp(26px,4vw,40px);letter-spacing:.06em}
+    header p{margin:6px 0 0;font-size:14px;font-weight:500}
+    .tip{margin:14px 0;padding:11px 16px;text-align:center;color:#164f46;background:#e8fbef;border:2px solid #8cc8a7;border-radius:20px;font-size:14px}
+    .candidate{margin:14px 0;padding:18px 20px;background:linear-gradient(#fff9e8,#ffedc8);border:3px solid #c98b42;border-radius:24px;box-shadow:0 5px #8e5428}
+    .candidate.recommended,.candidate.adopted{border-color:#1e8a70;box-shadow:0 5px #155f4d}
+    .head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+    .head h2{margin:0;color:#754018;font-size:22px}
+    .badge{padding:3px 10px 4px;border-radius:13px;color:white;background:#15816a;font-size:12px}
+    .candidate p{margin:5px 0 12px;color:#6f5337;font-size:13px;font-weight:500}
+    .clips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+    .clips button{min-height:54px;padding:7px 9px;color:#613b1e;background:linear-gradient(#fff7dc,#ffd996);border:2px solid #a66931;border-radius:16px;box-shadow:0 3px #75421e;cursor:pointer;font:inherit;font-size:12px;text-align:left}
+    .clips button b{display:inline-grid;place-items:center;width:21px;height:21px;margin-right:5px;border-radius:50%;color:white;background:#217a65;font-size:11px}
+    .clips button:hover,.clips button.active{transform:translateY(-1px);background:linear-gradient(#e7fff4,#a9e6ce);border-color:#1f765e}
+    .player{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);width:min(94vw,700px);padding:10px 15px 12px;background:#fff8e3f5;border:3px solid #8f5127;border-radius:23px;box-shadow:0 5px #643619,0 10px 28px #15382f77;z-index:2}
+    .now{margin:0 0 5px;text-align:center;color:#205f50;font-size:13px}
+    audio{width:100%;height:44px}
+    footer{margin:20px auto 0;text-align:center;color:#effadf;font-size:12px;font-weight:500}
+    footer a{color:#fff4af}
+    @media(max-width:680px){
+      body{padding:14px 10px 124px}
+      header{padding:16px 14px;border-radius:22px}
+      .candidate{padding:13px 12px;border-radius:19px}
+      .head h2{font-size:18px}
+      .clips{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+      .clips button{min-height:48px;font-size:11px;padding:5px 6px}
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>奇迹龙岛 · 声线试听</h1>
+      <p>同一段字幕、同一组句子，直接对比自然度、普通话与咬字。</p>
+    </header>
+    <div class="tip">请戴耳机或用平时听游戏的音量试听。建议优先横听第 3、4、7、8 句，它们覆盖易误读词、长句停顿、角色专名和两句连续字幕。每个候选都使用同一批文字与相同的 64 kbps 编码，不需要联网。</div>
+    <div id="candidates"></div>
+    <footer>
+      试听文件只保存在本机。完整说明见项目文档 docs/v0.5/voice.md。
+      <a href="/">返回游戏</a>
+    </footer>
+  </main>
+  <div class="player">
+    <p id="now" class="now">选择任意一句开始试听</p>
+    <audio id="player" controls preload="none"></audio>
+  </div>
+  <script>
+    const lines=[
+      '摆好了！',
+      '这串脚印在倒下的树前停住了。',
+      '现在还不能改用其他路线。',
+      '还缺少落脚点，让豆豆再推石头吧。',
+      '看看营火，和豆豆打个招呼，准备好就出发吧！',
+      '可以试试和家人分工！',
+      '现在是恐龙语者，请换人操作，让探险家或工程师来帮忙。',
+      '豆豆和妈妈团聚了。一起回萌芽营地吧！',
+    ]
+    const candidates=[
+      {id:'qwen17-vivian-youth',name:'Qwen3-TTS · 清亮萝莉少女',note:'1.7B Vivian 预设，加“清亮自然、带一点稚气和萝莉感、不要夸张撒娇”控制；本轮对照。'},
+      {id:'qwen06-vivian',name:'Qwen3-TTS · 自然年轻女声',note:'0.6B Vivian 原生年轻女声，不使用语气提示；已选定为正式声线。',adopted:true},
+      {id:'kokoro-zf_017',name:'Kokoro · 高音童声对照',note:'zf_017，音高更高、童声感更强；用于对照“萝莉音”需要走多远。'},
+    ]
+    const list=document.querySelector('#candidates')
+    const player=document.querySelector('#player')
+    const now=document.querySelector('#now')
+    let token=0
+    for(const candidate of candidates){
+      const card=document.createElement('section')
+      card.className='candidate'+(candidate.recommended?' recommended':'')+(candidate.adopted?' adopted':'')
+      const head=document.createElement('div')
+      head.className='head'
+      const title=document.createElement('h2')
+      title.textContent=candidate.name
+      head.append(title)
+      if(candidate.recommended||candidate.adopted){
+        const badge=document.createElement('span')
+        badge.className='badge'
+        badge.textContent=candidate.adopted?'已采用':'当前推荐'
+        head.append(badge)
+      }
+      const note=document.createElement('p')
+      note.textContent=candidate.note
+      const clips=document.createElement('div')
+      clips.className='clips'
+      lines.forEach((line,index)=>{
+        const button=document.createElement('button')
+        const number=document.createElement('b')
+        number.textContent=String(index+1)
+        button.append(number,document.createTextNode(line))
+        button.onclick=()=>{
+          const current=++token
+          document.querySelectorAll('.clips button.active').forEach(item=>item.classList.remove('active'))
+          button.classList.add('active')
+          player.pause()
+          player.src=`/voice/audition/${candidate.id}/${String(index+1).padStart(2,'0')}.mp3`
+          now.textContent=`${candidate.name} · ${index+1}. ${line}`
+          void player.play().catch(()=>{})
+          player.onended=()=>{if(token===current)button.classList.remove('active')}
+        }
+        clips.append(button)
+      })
+      card.append(head,note,clips)
+      list.append(card)
+    }
+  </script>
+</body>
+</html>

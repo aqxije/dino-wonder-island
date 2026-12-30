@@ -1,0 +1,27 @@
+{
+  "name": "dino-wonder-island",
+  "version": "0.14.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "tsc --noEmit && vite build && node offline.mjs",
+    "lan": "node scripts/lan-server.mjs --host 0.0.0.0 --port 4175",
+    "preview": "vite preview --host 0.0.0.0 --port 4173",
+    "test": "vitest run",
+    "test:gamehall": "vitest run tests/gamehall.test.ts tests/family.test.ts",
+    "test:trials": "vitest run tests/trials.test.ts tests/family.test.ts",
+    "test:routine": "vitest run tests/routine.test.ts tests/family.test.ts",
+    "test:lan": "vitest run tests/lan.test.ts tests/lan-server.test.ts",
+    "test:browser": "node tests/browser.mjs && node tests/browser-v06.mjs && node tests/browser-v07.mjs && node tests/browser-v08.mjs && node tests/browser-v09.mjs && node tests/browser-v10.mjs && node tests/browser-v11.mjs && node tests/browser-v13.mjs"
+  },
+  "dependencies": {
+    "@babylonjs/core": "9.40.0"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.0",
+    "typescript": "5.9.3",
+    "vite": "8.4.1",
+    "vitest": "5.0.5"
+  }
+}
